@@ -1,0 +1,53 @@
+import type { ReactNode } from 'react';
+import { user } from '@/config/user';
+import { fourWeekAverage, headline } from '@/core/aggregate';
+import { addDays, formatDay } from '@/core/dates';
+import { formatValue, unitLabel } from '@/core/format';
+import { metricOf, metrics, type Metric, type MetricId } from '@/core/metrics';
+import type { Point, Snapshot, Tile } from '@/core/types';
+
+export interface WidgetProps { tile: Tile; snapshot: Snapshot; moduleCount: string; onCustomize: () => void }
+
+export const goalOf = (id: MetricId): number | undefined => user.goals[id] ?? metricOf(id).goal;
+
+export interface MetricView {
+  metric: Metric; series: Point[]; title: string; value: string; unit: string;
+  goal: string | null; ratio: number | null; average: string; stale: string | null;
+}
+
+/** Everything a number widget shows for one metric, already formatted. */
+export function viewMetric(id: MetricId, snapshot: Snapshot): MetricView {
+  const metric = metricOf(id), series = snapshot.series[id] ?? [], goal = goalOf(id);
+  const { value, date } = headline(series, metric, snapshot.today, user.weekStartsOn);
+  const old = date !== null && date < addDays(snapshot.today, -1);
+  return {
+    metric, series,
+    title: metric.period === 'week' ? `${metric.label} / wk` : metric.label,
+    value: formatValue(value, metric, user.units, true),
+    unit: unitLabel(metric, user.units),
+    goal: goal === undefined ? null : formatValue(goal, { ...metric, decimals: Number.isInteger(goal) && metric.unit !== 'km' ? 0 : metric.unit === 'km' ? 0 : 1 }, user.units, true),
+    ratio: goal === undefined || value === null ? null : value / goal,
+    average: formatValue(fourWeekAverage(series, metric, snapshot.today, user.weekStartsOn), metric, user.units, true),
+    stale: value === null ? 'No data yet' : old ? formatDay(date) : null,
+  };
+}
+
+export const categoryColor = (id?: MetricId) => (id ? `var(--${metrics[id].category})` : 'var(--accent)');
+
+export function Head({ title, children }: { title: string; children?: ReactNode }) {
+  return <header className="head"><h2>{title}</h2>{children}</header>;
+}
+
+/** The big number with its goal or unit set small on the right. */
+export function Figure({ view }: { view: MetricView }) {
+  return (
+    <div className="figure">
+      <strong>{view.value}</strong>
+      <span>{view.stale ?? (view.goal ? `/ ${view.goal} ${view.unit}` : view.unit)}</span>
+    </div>
+  );
+}
+
+export const Arrow = () => (
+  <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 13 13 3M5 3h8v8" /></svg>
+);
