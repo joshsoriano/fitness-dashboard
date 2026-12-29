@@ -31,6 +31,7 @@ export function sampleData(today: Day): { series: Record<MetricId, Point[]>; act
   const series = Object.fromEntries(metricIds.map((id) => [id, []])) as unknown as Record<MetricId, Point[]>;
   const activities: Activity[] = [];
   const days = 400;
+  let base = 42; // long-term average of daily load
 
   for (let i = 0; i < days; i++) {
     const date = addDays(today, i - days + 1);
@@ -40,11 +41,12 @@ export function sampleData(today: Day): { series: Record<MetricId, Point[]>; act
 
     const long = weekday === 6;
     const trains = long || (weekday !== 5 && rand() < 0.62);
-    let km = 0, minutes = 0;
+    let km = 0, runKm = 0, minutes = 0;
     if (trains) {
       const roll = rand();
       const sport = long || roll < 0.7 ? 'Run' : roll < 0.87 ? 'Ride' : 'Strength';
       km = sport === 'Run' ? (long ? 15 : 7.5) + season * 3 + noise(2.5) : sport === 'Ride' ? 24 + noise(8) : 0;
+      if (sport === 'Run') runKm = km;
       minutes = sport === 'Run' ? km * 5.7 : sport === 'Ride' ? km * 2.4 : 45;
       activities.unshift({
         id: `sample-${i}`, sport, date, minutes: Math.round(minutes), distanceKm: km || null,
@@ -54,10 +56,21 @@ export function sampleData(today: Day): { series: Record<MetricId, Point[]>; act
     }
     put('workouts', trains ? 1 : 0);
     put('distance', km);
+    put('run_distance', runKm);
     put('active_hours', minutes / 60);
     put('elevation', km * (8 + noise(4)));
-    put('training_load', minutes * (1.7 + noise(0.4)));
-    put('sleep_hours', 7.3 + noise(1.3));
+    const load = minutes * (1.7 + noise(0.4));
+    base += (load - base) / 42;
+    put('training_load', load);
+    put('base_fitness', base);
+    const fiveK = 1510 - base * 3.2;
+    put('race_5k', fiveK);
+    put('race_10k', fiveK * 2.09);
+    put('race_half', fiveK * 4.63);
+    put('race_marathon', fiveK * 9.75);
+    const sleep = 7.3 + noise(1.3);
+    put('sleep_hours', sleep);
+    put('sleep_score', Math.min(100, 80 + (sleep - 7.3) * 11 + noise(6)));
     put('deep_sleep', 1.3 + noise(0.45));
     put('recovery', Math.min(100, Math.max(20, 78 - (long ? 18 : 0) + noise(20))));
     put('hrv', 58 + season * 5 + noise(10));

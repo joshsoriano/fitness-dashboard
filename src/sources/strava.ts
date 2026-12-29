@@ -7,6 +7,7 @@ import { kv } from '@/server/db';
 import { env } from '@/server/env';
 import type { DataSource } from './types';
 
+const RUNS = new Set(['Run', 'TrailRun', 'VirtualRun']);
 const TOKENS = 'strava.tokens', STATE = 'strava.state';
 const tokenSchema = z.object({ access_token: z.string(), refresh_token: z.string(), expires_at: z.number() });
 type Tokens = z.infer<typeof tokenSchema>;
@@ -53,6 +54,7 @@ export function mapActivities(raw: StravaActivity[]): { samples: Sample[]; activ
     const date = a.start_date_local.slice(0, 10);
     add('workouts', date, 1);
     add('distance', date, a.distance / 1000);
+    add('run_distance', date, RUNS.has(a.sport_type) ? a.distance / 1000 : 0);
     add('active_hours', date, a.moving_time / 3600);
     add('elevation', date, a.total_elevation_gain ?? 0);
     const line = a.map?.summary_polyline;

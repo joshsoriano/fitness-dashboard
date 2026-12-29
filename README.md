@@ -41,7 +41,7 @@ Widgets only know about metrics. Sources only know how to produce them. Neither 
 
 **Add a category or metric:** add it to `src/core/metrics.ts`, plus a color variable with the category's id in `globals.css`. It then appears in the module library, the Data page and every compatible widget. Fill it from a source's mapping, and add a line to `src/sources/sample.ts` for sample data.
 
-**Add a widget type:** create a component in `src/widgets/`, add its id to `ViewId` in `src/core/types.ts`, and list it in `src/widgets/registry.ts` and `src/server/layout.ts`.
+**Add a widget type:** create a component in `src/widgets/`, add its id to `viewIds` in `src/core/types.ts`, and list it in `src/widgets/registry.ts`.
 
 **Add a source:** implement `DataSource` from `src/sources/types.ts`, add its id to `SourceId`, list it in `src/sources/index.ts`, and name it on the metrics it can supply.
 

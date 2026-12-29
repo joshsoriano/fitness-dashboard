@@ -83,6 +83,7 @@ describe('COROS', () => {
 
 describe('Strava', () => {
   const ride = { id: 1, name: 'Ride', sport_type: 'Ride', start_date_local: '2099-02-01T07:00:00Z', distance: 20000, moving_time: 3600, total_elevation_gain: 100, map: { summary_polyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' } };
+  const run = { ...ride, id: 2, sport_type: 'TrailRun', distance: 5000, map: null };
 
   it('signs in, refreshes, adds up same-day activities and expires them after 7 days', async () => {
     const { strava } = await import('@/sources/strava');
@@ -95,7 +96,7 @@ describe('Strava', () => {
         const refresh = String(init?.body).includes('grant_type=refresh_token');
         return Response.json({ access_token: refresh ? 'b' : 'a', refresh_token: refresh ? 'r2' : 'r1', expires_at: refresh ? 9e9 : 1 });
       }
-      return Response.json([ride, { ...ride, id: 2, distance: 5000, map: null }]);
+      return Response.json([ride, run]);
     });
 
     const state = new URL(await strava.authorizeUrl()).searchParams.get('state')!;
@@ -106,6 +107,7 @@ describe('Strava', () => {
 
     const distance = readSamples('2099-02-01').find((s) => s.metric === 'distance');
     expect(distance?.value).toBe(25);
+    expect(readSamples('2099-02-01').find((s) => s.metric === 'run_distance')?.value).toBe(5);
     expect(readActivities('strava', 5)).toHaveLength(2);
 
     purgeExpired(Date.now() + 6 * 86_400_000);

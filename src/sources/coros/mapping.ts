@@ -14,5 +14,7 @@ export interface ToolMapping {
  *
  *   { tool: '<sleep tool>', args: ({ since, today }) => ({ ... }),
  *     parse: (r) => ({ samples: r.days.map((d) => ({ metric: 'sleep_hours', date: d.date, value: d.minutes / 60 })) }) }
+ *
+ * Date anything measured overnight by the morning you wake up.
  */
 export const mappings: ToolMapping[] = [];

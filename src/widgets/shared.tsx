@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { user } from '@/config/user';
-import { fourWeekAverage, headline } from '@/core/aggregate';
+import { difference, fourWeekAverage, headline } from '@/core/aggregate';
 import { addDays, formatDay } from '@/core/dates';
 import { formatValue, unitLabel } from '@/core/format';
 import { metricOf, metrics, type Metric, type MetricId } from '@/core/metrics';
@@ -8,27 +8,34 @@ import type { Point, Snapshot, Tile } from '@/core/types';
 
 export interface WidgetProps { tile: Tile; snapshot: Snapshot; moduleCount: string; onCustomize: () => void }
 
-export const goalOf = (id: MetricId): number | undefined => user.goals[id] ?? metricOf(id).goal;
+export const goalOf = (id: MetricId): number | undefined => user.goals[id] ?? metricOf(id).goal ?? metricOf(id).outOf;
+
+export const formatWithUnit = (metric: Metric) => (value: number | null) =>
+  value === null ? 'No data' : `${formatValue(value, metric, user.units)} ${unitLabel(metric, user.units)}`.trim();
 
 export interface MetricView {
   metric: Metric; series: Point[]; title: string; value: string; unit: string;
   goal: string | null; ratio: number | null; average: string; stale: string | null;
+  /** Change over 28 days, for numbers with no goal or unit to give them context. */
+  drift: string | null;
 }
 
 /** Everything a number widget shows for one metric, already formatted. */
 export function viewMetric(id: MetricId, snapshot: Snapshot): MetricView {
   const metric = metricOf(id), series = snapshot.series[id] ?? [], goal = goalOf(id);
   const { value, date } = headline(series, metric, snapshot.today, user.weekStartsOn);
-  const old = date !== null && date < addDays(snapshot.today, -1);
+  const old = date !== null && date < (metric.nightly ? snapshot.today : addDays(snapshot.today, -1));
+  const moved = metric.period === 'day' ? difference(series, 28) : null;
   return {
     metric, series,
-    title: metric.period === 'week' ? `${metric.label} / wk` : metric.label,
+    title: metric.title ?? (metric.period === 'week' ? `${metric.label} / wk` : metric.label),
     value: formatValue(value, metric, user.units, true),
     unit: unitLabel(metric, user.units),
     goal: goal === undefined ? null : formatValue(goal, { ...metric, decimals: Number.isInteger(goal) && metric.unit !== 'km' ? 0 : metric.unit === 'km' ? 0 : 1 }, user.units, true),
     ratio: goal === undefined || value === null ? null : value / goal,
     average: formatValue(fourWeekAverage(series, metric, snapshot.today, user.weekStartsOn), metric, user.units, true),
     stale: value === null ? 'No data yet' : old ? formatDay(date) : null,
+    drift: moved === null ? null : `${moved < 0 ? '-' : '+'}${formatValue(Math.abs(moved), metric, user.units)} in 28d`,
   };
 }
 
@@ -43,7 +50,7 @@ export function Figure({ view }: { view: MetricView }) {
   return (
     <div className="figure">
       <strong>{view.value}</strong>
-      <span>{view.stale ?? (view.goal ? `/ ${view.goal} ${view.unit}` : view.unit)}</span>
+      <span>{view.stale ?? (view.goal ? `/ ${view.goal} ${view.unit}` : view.unit || view.drift)}</span>
     </div>
   );
 }

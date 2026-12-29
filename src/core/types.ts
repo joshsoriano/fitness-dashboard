@@ -21,7 +21,9 @@ export interface Activity {
 
 export type Size = '1x1' | '1x2' | '1x3' | '2x1' | '2x2';
 export type Tone = 'panel' | 'accent' | 'raised';
-export type ViewId = 'stat' | 'progress' | 'ring' | 'bars' | 'activities' | 'insights' | 'customize';
+/** Every kind of widget. Components are matched to these in widgets/registry.ts. */
+export const viewIds = ['stat', 'weekly', 'yearly', 'bars', 'progress', 'ring', 'races', 'activities', 'insights', 'customize'] as const;
+export type ViewId = (typeof viewIds)[number];
 export interface Tile { id: string; view: ViewId; metric?: MetricId; size: Size; tone: Tone }
 
 export interface SourceStatus {

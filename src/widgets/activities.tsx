@@ -26,7 +26,7 @@ export function Activities({ tile, snapshot }: WidgetProps) {
             onPointerEnter={() => setActive(a)} onFocus={() => setActive(a)} onBlur={() => setActive(null)}>
             {a.route
               ? <svg viewBox="-12 -12 124 124" aria-hidden="true"><polyline points={a.route.map((p) => p.join(',')).join(' ')} /></svg>
-              : <span aria-hidden="true">{a.sport.slice(0, 3)}</span>}
+              : <span aria-hidden="true">{a.sport.replace(/([a-z])([A-Z])/g, '$1 $2')}</span>}
           </li>
         ))}
       </ul>

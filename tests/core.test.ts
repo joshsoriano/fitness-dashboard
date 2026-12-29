@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buckets, change, combine, fourWeekAverage, headline } from '@/core/aggregate';
+import { buckets, change, combine, difference, fourWeekAverage, headline, rangeValue } from '@/core/aggregate';
 import { addDays, addMonths, startOfWeek } from '@/core/dates';
-import { formatValue } from '@/core/format';
+import { formatTime, formatValue } from '@/core/format';
 import { metricIds, metrics } from '@/core/metrics';
 import { decodePolyline, routeShape } from '@/core/route';
 import { sampleData } from '@/sources/sample';
@@ -37,6 +37,22 @@ describe('aggregation', () => {
     expect(buckets(series, metrics.distance, '5W', today, 1).map((b) => b.value)).toEqual([7, 7, 7, 7, 3]);
     const months = buckets(series, metrics.distance, '12M', today, 1);
     expect([months[0]!.start, months.at(-1)!.start, months.at(-1)!.value]).toEqual(['2026-01-01', '2026-12-01', 30]);
+  });
+  it('covers eight weeks and the calendar year, leaving future months empty', () => {
+    const series = daily(400, 1);
+    expect(buckets(series, metrics.run_distance, '8W', today, 1).map((b) => b.value)).toEqual([7, 7, 7, 7, 7, 7, 7, 3]);
+    const march = '2026-03-10', year = buckets(series.filter((p) => p.date <= march), metrics.run_distance, 'YTD', march, 1);
+    expect(year.map((b) => b.value)).toEqual([31, 28, 10, ...Array(9).fill(null)]);
+    expect(rangeValue(series, metrics.run_distance, 'YTD', march, 1)).toBe(69);
+  });
+  it('averages the last 7 days for scores and measures drift', () => {
+    const series = daily(10, 80).map((p, i) => (i < 3 ? { ...p, value: 0 } : p));
+    expect(headline(series, metrics.sleep_score, today, 1).value).toBe(80);
+    expect(difference(daily(40, 5).map((p, i) => ({ ...p, value: i })), 28)).toBe(28);
+    expect(difference(daily(3, 5), 28)).toBeNull();
+  });
+  it('writes race times', () => {
+    expect([1295, 3599.6, 12105].map(formatTime)).toEqual(['21:35', '1:00:00', '3:21:45']);
   });
   it('compares equal windows', () => {
     expect(change([...daily(14, 10)].map((p, i) => (i < 7 ? { ...p, value: 5 } : p)), metrics.distance, 7, today)).toBe(100);

@@ -32,7 +32,7 @@ export function insights(snapshot: Snapshot, { units, weekStartsOn, goalOf }: Op
     });
   }
 
-  for (const id of ['training_load', 'distance'] as const) {
+  for (const id of ['training_load', 'run_distance'] as const) {
     const metric = metricOf(id), series = snapshot.series[id] ?? [];
     const now = headline(series, metric, today, weekStartsOn).value, usual = fourWeekAverage(series, metric, today, weekStartsOn);
     if (now === null || !usual) continue;

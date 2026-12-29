@@ -15,16 +15,22 @@ export type CategoryId = keyof typeof categories;
 
 export interface Metric {
   label: string;
+  /** Wording for the headline number, when the label alone doesn't say what it covers. */
+  title?: string;
   category: CategoryId;
-  /** Stored unit. km and m are converted for display when units are imperial. */
-  unit: 'h' | 'bpm' | 'ms' | 'km' | 'm' | 'kcal' | '%' | '';
+  /** Stored unit. km and m are converted for display when units are imperial. 'time' is seconds, shown as h:mm:ss. */
+  unit: 'time' | 'h' | 'bpm' | 'ms' | 'km' | 'm' | 'kcal' | '%' | '';
   decimals: number;
   /** How days combine into weeks and months. */
   agg: 'sum' | 'avg';
-  /** What the headline number covers. */
-  period: 'day' | 'week';
+  /** What the headline number covers: the latest day, this week so far, or the last 7 days. */
+  period: 'day' | 'week' | '7d';
+  /** Measured overnight and dated by the morning you wake up, so yesterday's value is already out of date. */
+  nightly?: boolean;
   /** Target for one period, in the stored unit. */
   goal?: number;
+  /** Top of a fixed scale, for scores. */
+  outOf?: number;
   /** Which direction is an improvement, if either. */
   better?: 'up' | 'down';
   /** In priority order. The first source with data supplies the whole series; sources are never blended. */
@@ -34,17 +40,24 @@ export interface Metric {
 const define = <K extends string>(m: Record<K, Metric>) => m;
 
 export const metrics = define({
-  recovery: { label: 'Recovery', category: 'recovery', unit: '%', decimals: 0, agg: 'avg', period: 'day', goal: 100, better: 'up', sources: ['coros'] },
-  hrv: { label: 'HRV', category: 'recovery', unit: 'ms', decimals: 0, agg: 'avg', period: 'day', better: 'up', sources: ['coros'] },
+  recovery: { label: 'Recovery', category: 'recovery', unit: '%', decimals: 0, agg: 'avg', period: 'day', outOf: 100, better: 'up', sources: ['coros'] },
+  hrv: { label: 'Overnight HRV', category: 'recovery', unit: 'ms', decimals: 0, agg: 'avg', period: 'day', nightly: true, better: 'up', sources: ['coros'] },
   resting_hr: { label: 'Resting HR', category: 'recovery', unit: 'bpm', decimals: 0, agg: 'avg', period: 'day', better: 'down', sources: ['coros'] },
   stress: { label: 'Stress', category: 'recovery', unit: '', decimals: 0, agg: 'avg', period: 'day', better: 'down', sources: ['coros'] },
 
-  sleep_hours: { label: 'Sleep', category: 'sleep', unit: 'h', decimals: 1, agg: 'avg', period: 'day', goal: 8, better: 'up', sources: ['coros'] },
-  deep_sleep: { label: 'Deep sleep', category: 'sleep', unit: 'h', decimals: 1, agg: 'avg', period: 'day', goal: 1.5, better: 'up', sources: ['coros'] },
+  sleep_hours: { label: 'Sleep', title: 'Sleep last night', category: 'sleep', unit: 'h', decimals: 1, agg: 'avg', period: 'day', nightly: true, goal: 8, better: 'up', sources: ['coros'] },
+  sleep_score: { label: 'Sleep score', title: 'Sleep score, 7-day avg', category: 'sleep', unit: '', decimals: 0, agg: 'avg', period: '7d', outOf: 100, better: 'up', sources: ['coros'] },
+  deep_sleep: { label: 'Deep sleep', category: 'sleep', unit: 'h', decimals: 1, agg: 'avg', period: 'day', nightly: true, goal: 1.5, better: 'up', sources: ['coros'] },
 
-  training_load: { label: 'Training load', category: 'training', unit: '', decimals: 0, agg: 'sum', period: 'week', goal: 500, sources: ['coros'] },
+  training_load: { label: 'Training load', title: 'Weekly training load', category: 'training', unit: '', decimals: 0, agg: 'sum', period: 'week', goal: 500, sources: ['coros'] },
+  base_fitness: { label: 'Base fitness', category: 'training', unit: '', decimals: 0, agg: 'avg', period: 'day', better: 'up', sources: ['coros'] },
+  race_5k: { label: '5K prediction', category: 'training', unit: 'time', decimals: 0, agg: 'avg', period: 'day', better: 'down', sources: ['coros'] },
+  race_10k: { label: '10K prediction', category: 'training', unit: 'time', decimals: 0, agg: 'avg', period: 'day', better: 'down', sources: ['coros'] },
+  race_half: { label: 'Half marathon prediction', category: 'training', unit: 'time', decimals: 0, agg: 'avg', period: 'day', better: 'down', sources: ['coros'] },
+  race_marathon: { label: 'Marathon prediction', category: 'training', unit: 'time', decimals: 0, agg: 'avg', period: 'day', better: 'down', sources: ['coros'] },
+  run_distance: { label: 'Run distance', category: 'training', unit: 'km', decimals: 1, agg: 'sum', period: 'week', sources: ['coros', 'strava'] },
   vo2max: { label: 'VO2 max', category: 'training', unit: '', decimals: 0, agg: 'avg', period: 'day', better: 'up', sources: ['coros'] },
-  distance: { label: 'Distance', category: 'training', unit: 'km', decimals: 1, agg: 'sum', period: 'week', goal: 48, sources: ['coros', 'strava'] },
+  distance: { label: 'All-sport distance', category: 'training', unit: 'km', decimals: 1, agg: 'sum', period: 'week', goal: 48, sources: ['coros', 'strava'] },
   active_hours: { label: 'Workout time', category: 'training', unit: 'h', decimals: 1, agg: 'sum', period: 'week', goal: 6, sources: ['coros', 'strava'] },
   workouts: { label: 'Workouts', category: 'training', unit: '', decimals: 0, agg: 'sum', period: 'week', goal: 5, sources: ['coros', 'strava'] },
   elevation: { label: 'Elevation gain', category: 'training', unit: 'm', decimals: 0, agg: 'sum', period: 'week', sources: ['coros', 'strava'] },
