@@ -1,3 +1,4 @@
+import type { MetricId } from '@/core/metrics';
 import type { Activity, Sample, SourceId } from '@/core/types';
 
 export interface SyncResult { samples: Sample[]; activities: Activity[]; note?: string }
@@ -9,8 +10,8 @@ export interface SyncResult { samples: Sample[]; activities: Activity[]; note?: 
 export interface DataSource {
   id: SourceId;
   name: string;
-  /** Whether any required keys are present. */
-  configured(): boolean;
+  /** Metrics the provider only gives a current value for. Each sync adds to their history instead of replacing it. */
+  accumulates?: MetricId[];
   connected(): boolean;
   /** Starts sign-in and returns the provider URL to send the browser to. */
   authorizeUrl(): Promise<string>;

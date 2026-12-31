@@ -5,9 +5,6 @@ import type { Activity, Sample, SourceId } from '@/core/types';
 import type { MetricId } from '@/core/metrics';
 import { env } from './env';
 
-/** Days each source's data may be kept after it was fetched. Strava's API policy (6.2) caps this at 7. */
-const RETENTION_DAYS: Partial<Record<SourceId, number>> = { strava: 7 };
-
 const globals = globalThis as { fitnessDb?: DatabaseSync };
 
 function open(): DatabaseSync {
@@ -46,13 +43,13 @@ export const kv = {
   },
 };
 
-/** Replaces everything held for a source from `since` onward, so items deleted upstream disappear here too. */
-export function replaceSourceData(source: SourceId, since: string, data: { samples: Sample[]; activities: Activity[] }): void {
+/** Replaces everything held for a source from `since` onward, so items deleted upstream disappear here too. Metrics in `keep` are only added to. */
+export function replaceSourceData(source: SourceId, since: string, data: { samples: Sample[]; activities: Activity[] }, keep: MetricId[] = []): void {
   const now = Date.now();
   const d = db();
   d.exec('BEGIN');
   try {
-    d.prepare('DELETE FROM samples WHERE source = ? AND date >= ?').run(source, since);
+    d.prepare(`DELETE FROM samples WHERE source = ? AND date >= ? AND metric NOT IN (${keep.map(() => '?').join()})`).run(source, since, ...keep);
     d.prepare('DELETE FROM activities WHERE source = ? AND date >= ?').run(source, since);
     const sample = d.prepare('INSERT OR REPLACE INTO samples (source, metric, date, value, fetched_at) VALUES (?, ?, ?, ?, ?)');
     for (const s of data.samples) sample.run(source, s.metric, s.date, s.value, now);
@@ -68,14 +65,6 @@ export function replaceSourceData(source: SourceId, since: string, data: { sampl
 export function clearSourceData(source: SourceId): void {
   db().prepare('DELETE FROM samples WHERE source = ?').run(source);
   db().prepare('DELETE FROM activities WHERE source = ?').run(source);
-}
-
-export function purgeExpired(now = Date.now()): void {
-  for (const [source, days] of Object.entries(RETENTION_DAYS)) {
-    const cutoff = now - days * 86_400_000;
-    db().prepare('DELETE FROM samples WHERE source = ? AND fetched_at < ?').run(source, cutoff);
-    db().prepare('DELETE FROM activities WHERE source = ? AND fetched_at < ?').run(source, cutoff);
-  }
 }
 
 export function readSamples(since: string): (Sample & { source: SourceId })[] {

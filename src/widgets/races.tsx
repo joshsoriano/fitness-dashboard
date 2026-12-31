@@ -7,11 +7,13 @@ const races: [MetricId, string][] = [['race_5k', '5K'], ['race_10k', '10K'], ['r
 
 /** Predicted finish times, each with how it moved over four weeks. */
 export function Races({ snapshot }: WidgetProps) {
+  // COROS gives no history for these, so changes appear once four weeks of syncs have been saved.
+  const compared = races.some(([id]) => difference(snapshot.series[id] ?? [], 28) !== null);
   return (
     <>
-      <Head title="Running fitness"><span className="muted">vs 4 wks ago</span></Head>
+      <Head title="Running fitness"><span className="muted">{compared ? 'vs 4 wks ago' : 'Predicted'}</span></Head>
       <table className="races">
-        <thead className="sr-only"><tr><th>Race</th><th>Predicted time</th><th>Change over 4 weeks</th></tr></thead>
+        <thead className="sr-only"><tr><th>Race</th><th>Predicted time</th>{compared && <th>Change over 4 weeks</th>}</tr></thead>
         <tbody>
           {races.map(([id, name]) => {
             const series = snapshot.series[id] ?? [], latest = series.at(-1), moved = difference(series, 28);
@@ -20,10 +22,10 @@ export function Races({ snapshot }: WidgetProps) {
               <tr key={id}>
                 <th>{name}</th>
                 <td>{latest ? formatTime(latest.value) : '--'}</td>
-                <td data-trend={!seconds ? undefined : seconds < 0 ? 'good' : 'bad'}>
+                {compared && <td data-trend={!seconds ? undefined : seconds < 0 ? 'good' : 'bad'}>
                   {seconds === null ? '--' : seconds === 0 ? 'Same' : `${seconds < 0 ? '↓' : '↑'} ${formatTime(Math.abs(seconds))}`}
                   {!!seconds && <span className="sr-only">{seconds < 0 ? ' faster' : ' slower'}</span>}
-                </td>
+                </td>}
               </tr>
             );
           })}

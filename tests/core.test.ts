@@ -3,7 +3,7 @@ import { buckets, change, combine, difference, fourWeekAverage, headline, rangeV
 import { addDays, addMonths, startOfWeek } from '@/core/dates';
 import { formatTime, formatValue } from '@/core/format';
 import { metricIds, metrics } from '@/core/metrics';
-import { decodePolyline, routeShape } from '@/core/route';
+import { selectSeries } from '@/core/select';
 import { sampleData } from '@/sources/sample';
 import { defaultLayout } from '@/config/layout';
 import { layoutSchema } from '@/server/layout';
@@ -60,18 +60,18 @@ describe('aggregation', () => {
   });
 });
 
-describe('routes', () => {
-  it("decodes Google's reference polyline and drops the location", () => {
-    const track = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
-    expect(track).toEqual([[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]);
-    const shape = routeShape(track)!;
-    expect(shape.flat().every((n) => n >= 0 && n <= 100)).toBe(true);
-    expect(routeShape([[1, 1], [1, 1]])).toBeNull();
-  });
-});
-
 it('sample data covers every metric and the default layout is valid', () => {
   const { series } = sampleData(today);
   for (const id of metricIds) expect(series[id].at(-1)?.date).toBe(today);
   expect(layoutSchema.safeParse(defaultLayout).success).toBe(true);
+});
+
+it('takes each metric from its listed source only, so another copy of a run cannot add to it', () => {
+  const copy = 'other' as 'coros'; // a service the metric does not list
+  const rows = [
+    { source: copy, metric: 'run_distance' as const, date: today, value: 10 },
+    { source: 'coros' as const, metric: 'run_distance' as const, date: today, value: 10 },
+    { source: copy, metric: 'steps' as const, date: today, value: 5 },
+  ];
+  expect(selectSeries(rows)).toEqual({ series: { run_distance: [{ date: today, value: 10 }] }, origin: { run_distance: 'coros' } });
 });

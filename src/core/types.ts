@@ -1,6 +1,6 @@
 import type { MetricId } from './metrics';
 
-export type SourceId = 'coros' | 'strava';
+export type SourceId = 'coros';
 /** Calendar day in the user's local time, YYYY-MM-DD. */
 export type Day = string;
 
@@ -29,7 +29,6 @@ export interface Tile { id: string; view: ViewId; metric?: MetricId; size: Size;
 export interface SourceStatus {
   id: SourceId;
   name: string;
-  configured: boolean;
   connected: boolean;
   lastSync: string | null;
   note: string | null;

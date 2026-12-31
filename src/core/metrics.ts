@@ -55,15 +55,15 @@ export const metrics = define({
   race_10k: { label: '10K prediction', category: 'training', unit: 'time', decimals: 0, agg: 'avg', period: 'day', better: 'down', sources: ['coros'] },
   race_half: { label: 'Half marathon prediction', category: 'training', unit: 'time', decimals: 0, agg: 'avg', period: 'day', better: 'down', sources: ['coros'] },
   race_marathon: { label: 'Marathon prediction', category: 'training', unit: 'time', decimals: 0, agg: 'avg', period: 'day', better: 'down', sources: ['coros'] },
-  run_distance: { label: 'Run distance', category: 'training', unit: 'km', decimals: 1, agg: 'sum', period: 'week', sources: ['coros', 'strava'] },
+  run_distance: { label: 'Run distance', category: 'training', unit: 'km', decimals: 1, agg: 'sum', period: 'week', sources: ['coros'] },
   vo2max: { label: 'VO2 max', category: 'training', unit: '', decimals: 0, agg: 'avg', period: 'day', better: 'up', sources: ['coros'] },
-  distance: { label: 'All-sport distance', category: 'training', unit: 'km', decimals: 1, agg: 'sum', period: 'week', goal: 48, sources: ['coros', 'strava'] },
-  active_hours: { label: 'Workout time', category: 'training', unit: 'h', decimals: 1, agg: 'sum', period: 'week', goal: 6, sources: ['coros', 'strava'] },
-  workouts: { label: 'Workouts', category: 'training', unit: '', decimals: 0, agg: 'sum', period: 'week', goal: 5, sources: ['coros', 'strava'] },
-  elevation: { label: 'Elevation gain', category: 'training', unit: 'm', decimals: 0, agg: 'sum', period: 'week', sources: ['coros', 'strava'] },
+  distance: { label: 'All-sport distance', category: 'training', unit: 'km', decimals: 1, agg: 'sum', period: 'week', goal: 48, sources: ['coros'] },
+  active_hours: { label: 'Workout time', category: 'training', unit: 'h', decimals: 1, agg: 'sum', period: 'week', goal: 6, sources: ['coros'] },
+  workouts: { label: 'Workouts', category: 'training', unit: '', decimals: 0, agg: 'sum', period: 'week', goal: 5, sources: ['coros'] },
+  elevation: { label: 'Elevation gain', category: 'training', unit: 'm', decimals: 0, agg: 'sum', period: 'week', sources: ['coros'] },
 
   steps: { label: 'Steps', category: 'daily', unit: '', decimals: 0, agg: 'sum', period: 'day', goal: 10000, better: 'up', sources: ['coros'] },
-  calories: { label: 'Calories', category: 'daily', unit: 'kcal', decimals: 0, agg: 'sum', period: 'day', sources: ['coros'] },
+  calories: { label: 'Active calories', category: 'daily', unit: 'kcal', decimals: 0, agg: 'sum', period: 'day', sources: ['coros'] },
 });
 export type MetricId = keyof typeof metrics;
 export const metricIds = Object.keys(metrics) as MetricId[];

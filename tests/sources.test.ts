@@ -1,14 +1,26 @@
+import { localDay } from '@/core/dates';
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'fitness-'));
 let server: Server, base: string;
-const seen = { verifier: '', refreshes: 0 };
+const seen = { verifier: '', refreshes: 0, tools: [] as string[] };
+const today = localDay(new Date());
 
-/** A stand-in for COROS: OAuth discovery, client registration, tokens and one MCP tool. */
+/** Made-up COROS reports: one 10 km run today. */
+function report(tool: string, args: { section?: string; startDate?: string }): string {
+  seen.tools.push(tool);
+  if (tool === 'querySportRecords') return `1. Outdoor Run — ${today}\n   Duration: 50:00 | Distance: 10.00 km\n   LabelId: 1 | SportType: 100`;
+  if (tool === 'queryActivitySummary') return 'Elevation Gain / Loss: 50 m / 50 m\nTraining Load: 80';
+  if (tool === 'querySleepOverview') return `${today}\nSleep Score: 80\nMain Sleep (asleep): 7h 30min`;
+  if (tool === 'queryEvoLab' && !args.startDate) return '5 km Prediction: 25:00';
+  return 'No data';
+}
+
+/** A stand-in for COROS: OAuth discovery, client registration, tokens and its reports. */
 beforeAll(async () => {
   server = createServer(async (req, res) => {
     let body = '';
@@ -36,23 +48,21 @@ beforeAll(async () => {
       if (message.id === undefined) return res.writeHead(202).end();
       const result = message.method === 'initialize'
         ? { protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fake', version: '1' } }
-        : message.method === 'tools/list' ? { tools: [{ name: 'sleep', inputSchema: { type: 'object' } }] }
-        : { content: [], structuredContent: { hours: 7.5 } };
+        : { content: [{ type: 'text', text: JSON.stringify(report(message.params.name, message.params.arguments)) }] };
       return json({ jsonrpc: '2.0', id: message.id, result });
     }
     res.writeHead(404).end();
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-  Object.assign(process.env, { DATA_DIR: dir, COROS_MCP_URL: `${base}/mcp`, STRAVA_CLIENT_ID: '1', STRAVA_CLIENT_SECRET: 's' });
+  Object.assign(process.env, { DATA_DIR: dir, COROS_MCP_URL: `${base}/mcp` });
 });
 afterAll(() => { server.close(); rmSync(dir, { recursive: true, force: true }); });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('COROS', () => {
-  it('signs in, refreshes an expired token, lists tools and stores mapped data', async () => {
+  it('signs in, refreshes an expired token and stores every report', async () => {
     const { coros, checkResource } = await import('@/sources/coros');
-    const { mappings } = await import('@/sources/coros/mapping');
     const { syncSource } = await import('@/server/sync');
     const { readSamples } = await import('@/server/db');
 
@@ -68,59 +78,34 @@ describe('COROS', () => {
     expect(seen.verifier).not.toBe('');
     expect(coros.connected()).toBe(true);
 
-    expect((await syncSource(coros)).note).toContain('Found 1 COROS tools');
-    expect(seen.refreshes).toBe(1);
-    expect(JSON.parse(readFileSync(path.join(dir, 'coros-tools.json'), 'utf8'))[0].name).toBe('sleep');
-
-    mappings.push({ tool: 'sleep', args: () => ({}), parse: (r) => ({ samples: [{ metric: 'sleep_hours', date: '2099-01-01', value: (r as { hours: number }).hours }] }) });
     expect((await syncSource(coros)).note).toBeNull();
-    expect(readSamples('2099-01-01')).toMatchObject([{ source: 'coros', metric: 'sleep_hours', value: 7.5 }]);
+    expect(seen.refreshes).toBe(1);
+    const got = Object.fromEntries(readSamples(today).map((s) => [s.metric, s.value]));
+    expect(got).toMatchObject({ run_distance: 10, workouts: 1, training_load: 80, elevation: 50, sleep_hours: 7.5, sleep_score: 80, race_5k: 1500 });
+    expect(seen.tools.every((tool) => tool.startsWith('query'))).toBe(true);
 
     expect(checkResource('https://mcp.coros.com/mcp', 'https://mcpus.coros.com').host).toBe('mcpus.coros.com');
     expect(() => checkResource('https://mcp.coros.com/mcp', 'https://coros.com.evil.example')).toThrow('Unexpected');
   });
-});
 
-describe('Strava', () => {
-  const ride = { id: 1, name: 'Ride', sport_type: 'Ride', start_date_local: '2099-02-01T07:00:00Z', distance: 20000, moving_time: 3600, total_elevation_gain: 100, map: { summary_polyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' } };
-  const run = { ...ride, id: 2, sport_type: 'TrailRun', distance: 5000, map: null };
-
-  it('signs in, refreshes, adds up same-day activities and expires them after 7 days', async () => {
-    const { strava } = await import('@/sources/strava');
-    const { syncSource } = await import('@/server/sync');
-    const { kv, purgeExpired, readActivities, readSamples } = await import('@/server/db');
-    const calls: string[] = [];
-    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
-      calls.push(`${input} ${init?.body ?? ''}`);
-      if (input.includes('/oauth/token')) {
-        const refresh = String(init?.body).includes('grant_type=refresh_token');
-        return Response.json({ access_token: refresh ? 'b' : 'a', refresh_token: refresh ? 'r2' : 'r1', expires_at: refresh ? 9e9 : 1 });
-      }
-      return Response.json([ride, run]);
-    });
-
-    const state = new URL(await strava.authorizeUrl()).searchParams.get('state')!;
-    await strava.finishAuth(new URLSearchParams({ code: 'c', state, scope: 'read,activity:read_all' }));
-    expect(await syncSource(strava)).toMatchObject({ note: null });
-    expect(calls.some((c) => c.includes('refresh_token=r1'))).toBe(true);
-    expect(kv.get('strava.tokens')).toMatchObject({ refresh_token: 'r2' });
-
-    const distance = readSamples('2099-02-01').find((s) => s.metric === 'distance');
-    expect(distance?.value).toBe(25);
-    expect(readSamples('2099-02-01').find((s) => s.metric === 'run_distance')?.value).toBe(5);
-    expect(readActivities('strava', 5)).toHaveLength(2);
-
-    purgeExpired(Date.now() + 6 * 86_400_000);
-    expect(readActivities('strava', 5)).toHaveLength(2);
-    purgeExpired(Date.now() + 8 * 86_400_000);
-    expect(readActivities('strava', 5)).toHaveLength(0);
-    expect(readSamples('2099-01-01').every((s) => s.source === 'coros')).toBe(true);
+  it('adds race predictions to their history instead of replacing it', async () => {
+    const { replaceSourceData, readSamples } = await import('@/server/db');
+    const put = (date: string, value: number) => replaceSourceData('coros', '2000-01-01', { samples: [{ metric: 'race_5k', date, value }, { metric: 'steps', date, value: 1 }], activities: [] }, ['race_5k']);
+    put('2001-01-01', 1500);
+    put('2001-01-02', 1490);
+    const dates = (metric: string) => readSamples('2000-01-01').filter((s) => s.metric === metric && s.date < '2002').map((s) => s.date);
+    expect(dates('race_5k')).toEqual(['2001-01-01', '2001-01-02']);
+    expect(dates('steps')).toEqual(['2001-01-02']);
   });
 
   it('keeps existing data and explains when a sync fails', async () => {
-    const { strava } = await import('@/sources/strava');
+    const { coros } = await import('@/sources/coros');
     const { syncSource } = await import('@/server/sync');
-    vi.stubGlobal('fetch', async () => new Response('', { status: 429 }));
-    expect((await syncSource(strava)).note).toContain('rate limit');
+    const { readSamples } = await import('@/server/db');
+    const before = readSamples(today);
+    expect(before.length).toBeGreaterThan(0);
+    vi.stubGlobal('fetch', async () => { throw new Error('COROS is unreachable'); });
+    expect((await syncSource(coros)).note).toContain('unreachable');
+    expect(readSamples(today)).toEqual(before);
   });
 });

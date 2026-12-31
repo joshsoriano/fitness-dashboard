@@ -1,17 +1,37 @@
 import { randomBytes } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import { auth, type OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
-import { localDay } from '@/core/dates';
+import { addDays, localDay } from '@/core/dates';
+import type { Sample } from '@/core/types';
 import { kv } from '@/server/db';
 import { env } from '@/server/env';
-import type { DataSource, SyncResult } from '../types';
-import { mappings } from './mapping';
+import type { DataSource } from '../types';
+import { dailyTotals, toActivity, type Workout } from '../workouts';
+import { chunks, parseDaily, parseDetail, parseFitness, parseHrv, parsePredictions, parseRecovery, parseSleep, parseWorkouts, type WorkoutDetail } from './parse';
 
-const key = { client: 'coros.client', tokens: 'coros.tokens', verifier: 'coros.verifier', state: 'coros.state' };
+const key = { client: 'coros.client', tokens: 'coros.tokens', verifier: 'coros.verifier', state: 'coros.state', details: 'coros.details' };
+
+/** COROS also offers tools that change the account. Only these read-only ones may be called. */
+type ReadTool = 'querySportRecords' | 'queryActivitySummary' | 'querySleepOverview' | 'querySleepHrv' | 'queryDailyHealthData' | 'queryEvoLab';
+
+/** Runs at most `max` calls at a time. */
+function limit<A extends unknown[], R>(max: number, run: (...args: A) => Promise<R>) {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return async (...args: A): Promise<R> => {
+    if (active >= max) await new Promise<void>((next) => waiting.push(next));
+    else active++;
+    try {
+      return await run(...args);
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else active--;
+    }
+  };
+}
 
 /** COROS answers at mcp.coros.com but names a regional host (such as mcpus.coros.com) as the resource. Accept only its own hosts. */
 export function checkResource(serverUrl: string | URL, resource?: string): URL {
@@ -57,7 +77,7 @@ function provider(onRedirect: (url: URL) => void): OAuthClientProvider {
 export const coros: DataSource = {
   id: 'coros',
   name: 'COROS',
-  configured: () => true,
+  accumulates: ['race_5k', 'race_10k', 'race_half', 'race_marathon'],
   connected: () => kv.get(key.tokens) !== null,
 
   async authorizeUrl() {
@@ -83,20 +103,41 @@ export const coros: DataSource = {
     const expired = () => { throw new Error('COROS sign-in expired. Reconnect it on the Sources page.'); };
     await client.connect(new StreamableHTTPClientTransport(new URL(env.corosUrl), { authProvider: provider(expired) }));
     try {
-      const { tools } = await client.listTools();
-      // Descriptions of the tools only, no personal data.
-      await writeFile(path.join(env.dataDir, 'coros-tools.json'), JSON.stringify(tools, null, 2), { mode: 0o600 });
-      const result: SyncResult = { samples: [], activities: [] };
-      if (!mappings.length) result.note = `Connected. Found ${tools.length} COROS tools; they still need mapping to metrics.`;
+      const read = limit(4, async (tool: ReadTool, args: Record<string, unknown>) => {
+        const response = await client.callTool({ name: tool, arguments: args });
+        const text = (response.content as { type: string; text?: string }[]).map((part) => part.text ?? '').join('\n');
+        if (response.isError) throw new Error(`COROS could not run ${tool}.`);
+        return text.startsWith('"') ? (JSON.parse(text) as string) : text; // the report arrives as a quoted string
+      });
       const today = localDay(new Date());
-      for (const mapping of mappings) {
-        const response = await client.callTool({ name: mapping.tool, arguments: mapping.args({ since, today }) });
-        if (response.isError) throw new Error(`COROS could not run "${mapping.tool}".`);
-        const parsed = mapping.parse(response.structuredContent ?? response.content);
-        result.samples.push(...(parsed.samples ?? []));
-        result.activities.push(...(parsed.activities ?? []));
-      }
-      return result;
+      const all = (tool: ReadTool, days: number, parse: (text: string) => Sample[], from = since, extra = {}) =>
+        chunks(from, today, days).map(async (range) => parse(await read(tool, { ...range, ...extra })));
+      const yearAgo = addDays(today, -364); // EvoLab history stops at a year
+
+      const [records, current, ...history] = await Promise.all([
+        read('querySportRecords', { ...chunks(since, today, 1000)[0], limit: 2000 }),
+        read('queryEvoLab', { section: 'overview' }),
+        ...all('querySleepOverview', 100, parseSleep),
+        ...all('queryDailyHealthData', 100, parseDaily),
+        ...all('querySleepHrv', 90, parseHrv),
+        ...all('queryEvoLab', 365, parseFitness, yearAgo, { section: 'overview' }),
+        ...all('queryEvoLab', 365, parseRecovery, yearAgo, { section: 'recovery' }),
+      ]);
+
+      // Load and climb are only in each workout's own report. Finished workouts don't change, so keep what was read before.
+      const workouts = parseWorkouts(records);
+      const saved = kv.get<Record<string, WorkoutDetail>>(key.details) ?? {};
+      const recent = addDays(today, -3);
+      const details = Object.fromEntries(await Promise.all(workouts.map(async (w) => {
+        const known = saved[w.id];
+        return [w.id, known && w.date < recent ? known : parseDetail(await read('queryActivitySummary', { labelId: w.id, sportType: w.sportType }))] as const;
+      })));
+      kv.set(key.details, details);
+      const detailed: Workout[] = workouts.map((w) => ({ ...w, load: details[w.id]?.load ?? undefined, elevationM: details[w.id]?.elevation ?? undefined }));
+
+      const samples = [...history.flat(), ...dailyTotals(detailed, today), ...parsePredictions(current, today)];
+      if (!samples.length) return { samples, activities: [], note: 'COROS answered, but nothing in it could be read. Its report format may have changed.' };
+      return { samples, activities: detailed.map(toActivity) };
     } finally {
       await client.close();
     }

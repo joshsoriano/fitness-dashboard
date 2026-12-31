@@ -12,7 +12,7 @@ export async function syncSource(source: DataSource): Promise<SyncState> {
   let state: SyncState;
   try {
     const { samples, activities, note } = await source.sync(since);
-    replaceSourceData(source.id, since, { samples, activities });
+    replaceSourceData(source.id, since, { samples, activities }, source.accumulates);
     state = { at: new Date().toISOString(), note: note ?? null };
   } catch (error) {
     state = { at: readSyncState(source.id)?.at ?? null, note: error instanceof Error ? error.message : 'Sync failed.' };

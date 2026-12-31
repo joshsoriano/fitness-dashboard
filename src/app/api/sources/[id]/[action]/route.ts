@@ -12,7 +12,6 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
   let target = `${env.appUrl}/sources`;
   if (action === 'connect') {
     try {
-      if (!source.configured()) throw new Error(`Add your ${source.name} keys to .env.local first.`);
       target = await source.authorizeUrl();
     } catch (error) {
       kv.set(`sync.${source.id}`, { at: null, note: error instanceof Error ? error.message : 'Could not start sign-in.' });
