@@ -16,11 +16,10 @@ export function Weekly({ tile, snapshot }: WidgetProps) {
   const last = bars.at(-2)!.value;
   return (
     <>
-      <Head title={`${subject(metric)} this week`} />
+      <Head title={`${subject(metric)} this week`}><span className="muted">{last === null ? 'No data last week' : `Last week ${format(last)}`}</span></Head>
       <div className="bars-body">
         <div className="bars-total">
           <strong>{formatValue(bars.at(-1)!.value, metric, user.units, true)}<small>{unitLabel(metric, user.units)}</small></strong>
-          <span>{last === null ? 'No data last week' : `Last week ${format(last)}`}</span>
         </div>
         <BarChart bars={bars} format={format} highlight={bars.length - 1} />
       </div>
@@ -36,11 +35,10 @@ export function Yearly({ tile, snapshot }: WidgetProps) {
   const best = bars.reduce((a, b) => ((b.value ?? 0) > (a.value ?? 0) ? b : a));
   return (
     <>
-      <Head title={`${subject(metric)} this year`} />
+      <Head title={`${subject(metric)} this year`}><span className="muted">{best.value ? `Best ${formatDay(best.start, { month: 'short' })}, ${format(best.value)}` : 'No data yet'}</span></Head>
       <div className="bars-body">
         <div className="bars-total">
           <strong>{formatValue(rangeValue(series, metric, 'YTD', snapshot.today, user.weekStartsOn), metric, user.units, true)}<small>{unitLabel(metric, user.units)}</small></strong>
-          <span>{best.value ? `Best month ${formatDay(best.start, { month: 'short' })}, ${format(best.value)}` : 'No data yet'}</span>
         </div>
         <BarChart bars={bars} format={format} highlight={Number(snapshot.today.slice(5, 7)) - 1} />
       </div>

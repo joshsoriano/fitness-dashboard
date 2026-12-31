@@ -3,6 +3,7 @@ import { buckets, change, combine, difference, fourWeekAverage, headline, rangeV
 import { addDays, addMonths, startOfWeek } from '@/core/dates';
 import { formatTime, formatValue } from '@/core/format';
 import { metricIds, metrics } from '@/core/metrics';
+import { placeTile } from '@/core/arrange';
 import { selectSeries } from '@/core/select';
 import { sampleData } from '@/sources/sample';
 import { defaultLayout } from '@/config/layout';
@@ -74,4 +75,15 @@ it('takes each metric from its listed source only, so another copy of a run cann
     { source: copy, metric: 'steps' as const, date: today, value: 5 },
   ];
   expect(selectSeries(rows)).toEqual({ series: { run_distance: [{ date: today, value: 10 }] }, origin: { run_distance: 'coros' } });
+});
+
+it('moves tiles within a side and across to the other', () => {
+  const side = (layout: typeof defaultLayout, group: string) => layout.filter((t) => t.group === group).map((t) => t.id);
+  const [first, second, third] = side(defaultLayout, 'running');
+  expect(side(placeTile(defaultLayout, first!, 'running', 1), 'running').slice(0, 3)).toEqual([second, first, third]);
+  expect(side(placeTile(defaultLayout, second!, 'running', 0), 'running').slice(0, 3)).toEqual([second, first, third]);
+  const crossed = placeTile(defaultLayout, first!, 'health', Infinity);
+  expect(side(crossed, 'health').at(-1)).toBe(first);
+  expect(side(crossed, 'running')).not.toContain(first);
+  expect(crossed).toHaveLength(defaultLayout.length);
 });

@@ -32,10 +32,12 @@ Widgets only know about metrics. Sources only know how to produce them. Neither 
 | To change | Edit |
 | --- | --- |
 | Name, units, week start, goals | `src/config/user.ts` |
-| Starting layout and top bar | `src/config/layout.ts` |
+| Running and Health sides, starting layout, top bar | `src/config/layout.ts` |
 | Colors | the variables at the top of `src/app/globals.css` |
 
 **Add a category or metric:** add it to `src/core/metrics.ts`, plus a color variable with the category's id in `globals.css`. It then appears in the module library, the Data page and every compatible widget. Fill it from a source, and add a line to `src/sources/sample.ts` for sample data.
+
+New training metrics land on the Running side and everything else on the Health side (`homeGroup` in `src/widgets/registry.ts`). Tiles can be moved across in the app. On narrow screens Running comes first, then Health.
 
 **Add a widget type:** create a component in `src/widgets/`, add its id to `viewIds` in `src/core/types.ts`, and list it in `src/widgets/registry.ts`.
 

@@ -13,7 +13,7 @@ export function Ring({ tile, snapshot }: WidgetProps) {
       </svg>
       <div>
         <strong>{view.value}<small>{view.unit}</small></strong>
-        <h2>{view.title}</h2>
+        <h3>{view.title}</h3>
         {(view.stale || (view.goal && !view.metric.outOf)) && <span>{view.stale ?? `Goal ${view.goal}`}</span>}
       </div>
     </div>

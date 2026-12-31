@@ -2,9 +2,9 @@
 import { useState } from 'react';
 import { categories, metricIds, metrics, type CategoryId, type MetricId } from '@/core/metrics';
 import type { Tile, ViewId } from '@/core/types';
-import { metricViews, otherViews, views } from '@/widgets/registry';
+import { homeGroup, metricViews, otherViews, views } from '@/widgets/registry';
 
-const makeTile = (view: ViewId, metric?: MetricId): Tile => ({ id: crypto.randomUUID(), view, metric, size: views[view].sizes[0], tone: 'panel' });
+const makeTile = (view: ViewId, metric?: MetricId): Tile => ({ id: crypto.randomUUID(), group: homeGroup(view, metric), view, metric, size: views[view].sizes[0], tone: 'panel' });
 
 /** The module picker: choose a category, then how to show one of its metrics. */
 export function Library({ onAdd, onReset, onDone }: { onAdd: (tile: Tile) => void; onReset: () => void; onDone: () => void }) {
@@ -15,7 +15,7 @@ export function Library({ onAdd, onReset, onDone }: { onAdd: (tile: Tile) => voi
     <aside className="library" aria-label="Add modules">
       <header>
         <h2>Add modules</h2>
-        <span aria-live="polite">{added || 'Drag tiles to reorder'}</span>
+        <span aria-live="polite">{added || 'Drag tiles to reorder or switch sides'}</span>
         <button onClick={onReset}>Reset layout</button>
         <button className="primary" onClick={onDone}>Done</button>
       </header>

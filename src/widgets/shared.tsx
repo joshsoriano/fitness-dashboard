@@ -42,7 +42,7 @@ export function viewMetric(id: MetricId, snapshot: Snapshot): MetricView {
 export const categoryColor = (id?: MetricId) => (id ? `var(--${metrics[id].category})` : 'var(--accent)');
 
 export function Head({ title, children }: { title: string; children?: ReactNode }) {
-  return <header className="head"><h2>{title}</h2>{children}</header>;
+  return <header className="head"><h3>{title}</h3>{children}</header>;
 }
 
 /** The big number with its goal or unit set small on the right. */

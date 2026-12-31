@@ -19,12 +19,16 @@ export interface Activity {
   route: [number, number][] | null;
 }
 
-export type Size = '1x1' | '1x2' | '1x3' | '2x1' | '2x2';
+/** Tiles all share one size. Wide takes two columns. */
+export type Size = '1x1' | '2x1';
+/** The two sides of the dashboard. Labels and order are in config/layout.ts. */
+export const groupIds = ['running', 'health'] as const;
+export type GroupId = (typeof groupIds)[number];
 export type Tone = 'panel' | 'accent' | 'raised';
 /** Every kind of widget. Components are matched to these in widgets/registry.ts. */
 export const viewIds = ['stat', 'weekly', 'yearly', 'bars', 'progress', 'ring', 'races', 'activities', 'insights', 'customize'] as const;
 export type ViewId = (typeof viewIds)[number];
-export interface Tile { id: string; view: ViewId; metric?: MetricId; size: Size; tone: Tone }
+export interface Tile { id: string; group: GroupId; view: ViewId; metric?: MetricId; size: Size; tone: Tone }
 
 export interface SourceStatus {
   id: SourceId;

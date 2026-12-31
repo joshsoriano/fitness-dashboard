@@ -1,7 +1,9 @@
 'use client';
 import { useState } from 'react';
+import { groups } from '@/config/layout';
+import { placeTile } from '@/core/arrange';
 import { metrics } from '@/core/metrics';
-import type { Size, Snapshot, Tile, Tone } from '@/core/types';
+import type { GroupId, Size, Snapshot, Tile, Tone } from '@/core/types';
 import { libraryCount, views } from '@/widgets/registry';
 import { categoryColor } from '@/widgets/shared';
 import { Library } from './library';
@@ -29,41 +31,45 @@ export function Dashboard({ snapshot, initialLayout }: { snapshot: Snapshot; ini
   const save = (next: Tile[]) => store('PUT', next);
   const change = (id: string, patch: Partial<Tile>) => save(layout.map((t) => (t.id === id ? { ...t, ...patch } : t)));
 
-  function move(id: string, to: number) {
-    const from = layout.findIndex((t) => t.id === id);
-    if (from < 0 || to < 0 || to >= layout.length || from === to) return;
-    const next = [...layout];
-    next.splice(to, 0, ...next.splice(from, 1));
-    save(next);
-  }
+  const place = (id: string, group: GroupId, index: number) => save(placeTile(layout, id, group, index));
+
+  const renderTile = (tile: Tile, i: number, siblings: Tile[]) => {
+    const { Component, sizes, label } = views[tile.view];
+    const name = tile.metric ? `${metrics[tile.metric].label} ${label}` : label;
+    const other = groups.find((g) => g.id !== tile.group)!;
+    return (
+      <section key={tile.id} className="tile" data-size={tile.size} data-tone={tile.tone} aria-label={name}
+        style={{ '--hue': categoryColor(tile.metric) } as React.CSSProperties}
+        draggable={editing} data-dragging={dragging === tile.id || undefined}
+        onDragStart={() => setDragging(tile.id)} onDragEnd={() => setDragging(null)}
+        onDrop={(e) => { e.stopPropagation(); if (dragging && dragging !== tile.id) place(dragging, tile.group, i); }}>
+        <div className="tile-body" inert={editing}>
+          <Component tile={tile} snapshot={snapshot} moduleCount={`${layout.length} / ${libraryCount}`} onCustomize={() => setEditing(true)} />
+        </div>
+        {editing && (
+          <div className="tile-tools" role="group" aria-label={`Edit ${name}`}>
+            <button onClick={() => place(tile.id, tile.group, i - 1)} disabled={i === 0} aria-label={`Move ${name} earlier`}>←</button>
+            <button onClick={() => place(tile.id, tile.group, i + 1)} disabled={i === siblings.length - 1} aria-label={`Move ${name} later`}>→</button>
+            <button onClick={() => place(tile.id, other.id, Infinity)} aria-label={`Move ${name} to ${other.label}`} title={`Move to ${other.label}`}>⇄</button>
+            {sizes.length > 1 && <button onClick={() => change(tile.id, { size: cycle<Size>(sizes, tile.size) })}>Size</button>}
+            <button onClick={() => change(tile.id, { tone: cycle(tones, tile.tone) })}>Color</button>
+            <button onClick={() => save(layout.filter((t) => t.id !== tile.id))} aria-label={`Remove ${name}`}>×</button>
+          </div>
+        )}
+      </section>
+    );
+  };
 
   return (
     <>
-      <main className="grid" data-editing={editing || undefined}>
-        {layout.map((tile, i) => {
-          const { Component, sizes, label } = views[tile.view];
-          const name = tile.metric ? `${metrics[tile.metric].label} ${label}` : label;
-          return (
-            <section key={tile.id} className="tile" data-size={tile.size} data-tone={tile.tone} aria-label={name}
-              style={{ '--hue': categoryColor(tile.metric) } as React.CSSProperties}
-              draggable={editing} data-dragging={dragging === tile.id || undefined}
-              onDragStart={() => setDragging(tile.id)} onDragEnd={() => setDragging(null)}
-              onDragOver={(e) => dragging && e.preventDefault()} onDrop={() => dragging && move(dragging, i)}>
-              <div className="tile-body" inert={editing}>
-                <Component tile={tile} snapshot={snapshot} moduleCount={`${layout.length} / ${libraryCount}`} onCustomize={() => setEditing(true)} />
-              </div>
-              {editing && (
-                <div className="tile-tools" role="group" aria-label={`Edit ${name}`}>
-                  <button onClick={() => move(tile.id, i - 1)} disabled={i === 0} aria-label={`Move ${name} earlier`}>←</button>
-                  <button onClick={() => move(tile.id, i + 1)} disabled={i === layout.length - 1} aria-label={`Move ${name} later`}>→</button>
-                  {sizes.length > 1 && <button onClick={() => change(tile.id, { size: cycle<Size>(sizes, tile.size) })}>Size</button>}
-                  <button onClick={() => change(tile.id, { tone: cycle(tones, tile.tone) })}>Color</button>
-                  <button onClick={() => save(layout.filter((t) => t.id !== tile.id))} aria-label={`Remove ${name}`}>×</button>
-                </div>
-              )}
-            </section>
-          );
-        })}
+      <main className="groups" data-editing={editing || undefined}>
+        {groups.map((group) => (
+          <section key={group.id} className="group" aria-labelledby={`group-${group.id}`}
+            onDragOver={(e) => dragging && e.preventDefault()} onDrop={() => dragging && place(dragging, group.id, Infinity)}>
+            <h2 id={`group-${group.id}`}>{group.label}</h2>
+            <div className="grid">{layout.filter((t) => t.group === group.id).map(renderTile)}</div>
+          </section>
+        ))}
       </main>
       {!editing && !layout.some((t) => t.view === 'customize') && <button className="edit-fallback" onClick={() => setEditing(true)}>Customize</button>}
       {editing && <Library onAdd={(tile) => save([...layout, tile])} onReset={() => store('DELETE')} onDone={() => setEditing(false)} />}
