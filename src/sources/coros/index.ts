@@ -9,7 +9,7 @@ import { kv } from '@/server/db';
 import { env } from '@/server/env';
 import type { DataSource } from '../types';
 import { dailyTotals, toActivity, type Workout } from '../workouts';
-import { chunks, parseDaily, parseDetail, parseFitness, parseHrv, parsePredictions, parseRecovery, parseSleep, parseWorkouts, type WorkoutDetail } from './parse';
+import { chunks, parseDaily, parseDetail, parseFitness, parseHrv, parseHrvLabel, parseLoadLabel, parsePredictions, parseRecovery, parseRecoveryLabel, parseSleep, parseWorkouts, type WorkoutDetail } from './parse';
 
 const key = { client: 'coros.client', tokens: 'coros.tokens', verifier: 'coros.verifier', state: 'coros.state', details: 'coros.details' };
 
@@ -114,9 +114,12 @@ export const coros: DataSource = {
         chunks(from, today, days).map(async (range) => parse(await read(tool, { ...range, ...extra })));
       const yearAgo = addDays(today, -364); // EvoLab history stops at a year
 
-      const [records, current, ...history] = await Promise.all([
+      const [records, current, hrvNow, loadNow, recoveryNow, ...history] = await Promise.all([
         read('querySportRecords', { ...chunks(since, today, 1000)[0], limit: 2000 }),
         read('queryEvoLab', { section: 'overview' }),
+        read('querySleepHrv', chunks(addDays(today, -6), today, 7)[0]!),
+        read('queryEvoLab', { section: 'trainingLoad' }),
+        read('queryEvoLab', { section: 'recovery' }),
         ...all('querySleepOverview', 100, parseSleep),
         ...all('queryDailyHealthData', 100, parseDaily),
         ...all('querySleepHrv', 90, parseHrv),
@@ -137,7 +140,8 @@ export const coros: DataSource = {
 
       const samples = [...history.flat(), ...dailyTotals(detailed, today), ...parsePredictions(current, today)];
       if (!samples.length) return { samples, activities: [], note: 'COROS answered, but nothing in it could be read. Its report format may have changed.' };
-      return { samples, activities: detailed.map(toActivity) };
+      const labels = { hrv: parseHrvLabel(hrvNow), training_load: parseLoadLabel(loadNow), recovery: parseRecoveryLabel(recoveryNow, today) };
+      return { samples, activities: detailed.map(toActivity), labels };
     } finally {
       await client.close();
     }

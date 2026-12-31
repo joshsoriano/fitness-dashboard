@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { user } from '@/config/user';
 import { difference, fourWeekAverage, headline } from '@/core/aggregate';
 import { addDays, formatDay } from '@/core/dates';
@@ -18,6 +18,10 @@ export interface MetricView {
   goal: string | null; ratio: number | null; average: string; stale: string | null;
   /** Change over 28 days, for numbers with no goal or unit to give them context. */
   drift: string | null;
+  /** The source's own word for this value, such as "Normal". */
+  label: string | null;
+  /** The label, and any related value for the same day such as last night's sleep score. */
+  corner: string | null;
 }
 
 /** Everything a number widget shows for one metric, already formatted. */
@@ -25,6 +29,10 @@ export function viewMetric(id: MetricId, snapshot: Snapshot): MetricView {
   const metric = metricOf(id), series = snapshot.series[id] ?? [], goal = goalOf(id);
   const { value, date } = headline(series, metric, snapshot.today, user.weekStartsOn);
   const old = date !== null && date < (metric.nightly ? snapshot.today : addDays(snapshot.today, -1));
+  const other = metric.beside && snapshot.series[metric.beside.id as MetricId]?.find((p) => p.date === date);
+  // A label belongs to one day, so it is dropped when the value shown is from another.
+  const word = snapshot.labels[id];
+  const label = word && (word.date === date || (metric.period === 'week' && word.date >= addDays(snapshot.today, -1))) ? word.text : null;
   const moved = metric.period === 'day' ? difference(series, 28) : null;
   return {
     metric, series,
@@ -36,6 +44,8 @@ export function viewMetric(id: MetricId, snapshot: Snapshot): MetricView {
     average: formatValue(fourWeekAverage(series, metric, snapshot.today, user.weekStartsOn), metric, user.units, true),
     stale: value === null ? 'No data yet' : old ? formatDay(date) : null,
     drift: moved === null ? null : `${moved < 0 ? '-' : '+'}${formatValue(Math.abs(moved), metric, user.units)} in 28d`,
+    label,
+    corner: [other && `${metric.beside!.label} ${formatValue(other.value, metricOf(metric.beside!.id as MetricId), user.units)}`, label].filter(Boolean).join(', ') || null,
   };
 }
 
@@ -45,12 +55,18 @@ export function Head({ title, children }: { title: string; children?: ReactNode 
   return <header className="head"><h3>{title}</h3>{children}</header>;
 }
 
+/** A large value. The h and m in durations are set small, like units. */
+export function Big({ value }: { value: string }) {
+  if (!/^\d+[hm]\b/.test(value)) return value;
+  return value.split(' ').map((part, i) => <Fragment key={part}>{i > 0 && ' '}{part.slice(0, -1)}<small className="unit">{part.slice(-1)}</small></Fragment>);
+}
+
 /** The big number with its goal or unit set small on the right. */
 export function Figure({ view }: { view: MetricView }) {
   return (
     <div className="figure">
-      <strong>{view.value}</strong>
-      <span>{view.stale ?? (view.goal ? `/ ${view.goal} ${view.unit}` : view.unit || view.drift)}</span>
+      <strong><Big value={view.value} /></strong>
+      <span>{view.stale ?? (view.goal ? `/ ${view.goal} ${view.unit}`.trim() : view.unit || view.drift)}</span>
     </div>
   );
 }

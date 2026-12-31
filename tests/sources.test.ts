@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+vi.mock('server-only', () => ({})); // the real one refuses to load outside a server component
+
 const dir = mkdtempSync(path.join(tmpdir(), 'fitness-'));
 let server: Server, base: string;
 const seen = { verifier: '', refreshes: 0, tools: [] as string[] };
@@ -16,6 +18,8 @@ function report(tool: string, args: { section?: string; startDate?: string }): s
   if (tool === 'querySportRecords') return `1. Outdoor Run — ${today}\n   Duration: 50:00 | Distance: 10.00 km\n   LabelId: 1 | SportType: 100`;
   if (tool === 'queryActivitySummary') return 'Elevation Gain / Loss: 50 m / 50 m\nTraining Load: 80';
   if (tool === 'querySleepOverview') return `${today}\nSleep Score: 80\nMain Sleep (asleep): 7h 30min`;
+  if (tool === 'queryEvoLab' && args.section === 'trainingLoad') return `${today}\nComment: Maintaining`;
+  if (tool === 'queryEvoLab' && args.section === 'recovery') return 'Level: Fresh';
   if (tool === 'queryEvoLab' && !args.startDate) return '5 km Prediction: 25:00';
   return 'No data';
 }
@@ -82,6 +86,9 @@ describe('COROS', () => {
     expect(seen.refreshes).toBe(1);
     const got = Object.fromEntries(readSamples(today).map((s) => [s.metric, s.value]));
     expect(got).toMatchObject({ run_distance: 10, workouts: 1, training_load: 80, elevation: 50, sleep_hours: 7.5, sleep_score: 80, race_5k: 1500 });
+    const { snapshot } = await import('@/server/snapshot');
+    // Recovery has a label but no value here, so the label is left out.
+    expect(snapshot().labels).toEqual({ training_load: { date: today, text: 'Maintaining' } });
     expect(seen.tools.every((tool) => tool.startsWith('query'))).toBe(true);
 
     expect(checkResource('https://mcp.coros.com/mcp', 'https://mcpus.coros.com').host).toBe('mcpus.coros.com');

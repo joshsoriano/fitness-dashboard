@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chunks, clock, hours, parseDaily, parseDetail, parseFitness, parseHrv, parsePredictions, parseRecovery, parseSleep, parseWorkouts } from '@/sources/coros/parse';
+import { chunks, clock, hours, parseDaily, parseDetail, parseFitness, parseHrv, parseHrvLabel, parseLoadLabel, parsePredictions, parseRecovery, parseRecoveryLabel, parseSleep, parseWorkouts } from '@/sources/coros/parse';
 
 // Made-up reports in the format COROS uses. No real data belongs in this file.
 const value = (samples: { metric: string; date: string; value: number }[], metric: string, date: string) => samples.find((s) => s.metric === metric && s.date === date)?.value;
@@ -72,6 +72,13 @@ Test RHR: No data`);
     expect(parseRecovery('Recovery\n2030-01-02: 96 %')).toEqual([{ metric: 'recovery', date: '2030-01-02', value: 96 }]);
     const races = parsePredictions('5 km Prediction: 25:00\n10 km Prediction: 52:00\nHalf Marathon Prediction: 1:56:00\nMarathon Prediction: 4:05:00', '2030-01-02');
     expect(races.map((s) => s.value)).toEqual([1500, 3120, 6960, 14700]);
+  });
+
+  it('reads the newest label and ignores anything that is not one', () => {
+    expect(parseHrvLabel('2030-01-02:\n  HRV Avg: 61 ms — Normal\n2030-01-03:\n  HRV Avg: 75 ms — Above normal\n2030-01-04:\n  No data')).toEqual({ date: '2030-01-03', text: 'Above normal' });
+    expect(parseLoadLabel('2030-01-03\nComment: Optimized\nLoad Ratio: 1.10\n\n2030-01-02\nComment: Maintaining')).toEqual({ date: '2030-01-03', text: 'Optimized' });
+    expect(parseRecoveryLabel('Recovery: 90%\nLevel: Fresh', '2030-01-03')).toEqual({ date: '2030-01-03', text: 'Fresh' });
+    expect([parseHrvLabel('No data'), parseLoadLabel('2030-01-03\nComment: No data'), parseRecoveryLabel('Level: 42% <b>', '2030-01-03')]).toEqual([undefined, undefined, undefined]);
   });
 
   it('reads workouts without keeping where they happened', () => {

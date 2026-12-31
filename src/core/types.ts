@@ -8,6 +8,10 @@ export type Day = string;
 export interface Sample { metric: MetricId; date: Day; value: number }
 export interface Point { date: Day; value: number }
 
+/** A source's own word for a metric's latest value, such as "Normal". Never worked out here. */
+export interface Label { date: Day; text: string }
+export type Labels = Partial<Record<MetricId, Label>>;
+
 export interface Activity {
   id: string;
   sport: string;
@@ -44,6 +48,7 @@ export interface Snapshot {
   today: Day;
   series: Partial<Record<MetricId, Point[]>>;
   origin: Partial<Record<MetricId, SourceId>>;
+  labels: Labels;
   activities: Activity[];
   sources: SourceStatus[];
 }

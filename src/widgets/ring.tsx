@@ -1,4 +1,4 @@
-import { viewMetric, type WidgetProps } from './shared';
+import { Big, viewMetric, type WidgetProps } from './shared';
 
 const R = 94, LENGTH = 2 * Math.PI * R;
 
@@ -12,8 +12,9 @@ export function Ring({ tile, snapshot }: WidgetProps) {
         {share > 0 && <circle cx="100" cy="100" r={R} className="ring-fill" strokeDasharray={`${share * LENGTH} ${LENGTH}`} transform="rotate(-90 100 100)" />}
       </svg>
       <div>
-        <strong>{view.value}<small>{view.unit}</small></strong>
+        <strong><Big value={view.value} /><small>{view.unit}</small></strong>
         <h3>{view.title}</h3>
+        {view.label && <span>{view.label}{view.stale && ', '}</span>}
         {(view.stale || (view.goal && !view.metric.outOf)) && <span>{view.stale ?? `Goal ${view.goal}`}</span>}
       </div>
     </div>

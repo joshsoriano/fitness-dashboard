@@ -5,7 +5,7 @@ import { buckets, rangeValue, ranges, type Range } from '@/core/aggregate';
 import { formatValue, unitLabel } from '@/core/format';
 import { metricOf } from '@/core/metrics';
 import { BarChart } from './bar-chart';
-import { formatWithUnit, Head, type WidgetProps } from './shared';
+import { Big, formatWithUnit, Head, type WidgetProps } from './shared';
 
 /** Any metric over a range you pick. The peak is highlighted. */
 export function Bars({ tile, snapshot }: WidgetProps) {
@@ -23,7 +23,7 @@ export function Bars({ tile, snapshot }: WidgetProps) {
       <div className="bars-body">
         <div className="bars-total">
           <span>{metric.agg === 'sum' ? 'Total' : 'Average'} / {range}</span>
-          <strong>{formatValue(rangeValue(series, metric, range, snapshot.today, user.weekStartsOn), metric, user.units, true)}<small>{unitLabel(metric, user.units)}</small></strong>
+          <strong><Big value={formatValue(rangeValue(series, metric, range, snapshot.today, user.weekStartsOn), metric, user.units, true)} /><small>{unitLabel(metric, user.units)}</small></strong>
         </div>
         <BarChart key={range} bars={bars} format={formatWithUnit(metric)} highlight={max > 0 ? values.indexOf(max) : -1} labeled />
       </div>

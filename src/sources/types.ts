@@ -1,7 +1,7 @@
 import type { MetricId } from '@/core/metrics';
-import type { Activity, Sample, SourceId } from '@/core/types';
+import type { Activity, Labels, Sample, SourceId } from '@/core/types';
 
-export interface SyncResult { samples: Sample[]; activities: Activity[]; note?: string }
+export interface SyncResult { samples: Sample[]; activities: Activity[]; labels?: Labels; note?: string }
 
 /**
  * Everything the app needs from a data provider. To add one: implement this,

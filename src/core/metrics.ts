@@ -18,8 +18,8 @@ export interface Metric {
   /** Wording for the headline number, when the label alone doesn't say what it covers. */
   title?: string;
   category: CategoryId;
-  /** Stored unit. km and m are converted for display when units are imperial. 'time' is seconds, shown as h:mm:ss. */
-  unit: 'time' | 'h' | 'bpm' | 'ms' | 'km' | 'm' | 'kcal' | '%' | '';
+  /** Stored unit. km and m are converted for display when units are imperial. 'time' is seconds, shown as h:mm:ss. 'hm' is hours, shown as 5h 42m. */
+  unit: 'time' | 'hm' | 'h' | 'bpm' | 'ms' | 'km' | 'm' | 'kcal' | '%' | '';
   decimals: number;
   /** How days combine into weeks and months. */
   agg: 'sum' | 'avg';
@@ -31,6 +31,8 @@ export interface Metric {
   goal?: number;
   /** Top of a fixed scale, for scores. */
   outOf?: number;
+  /** A related metric's value for the same day, shown small in the corner of the tile. */
+  beside?: { id: string; label: string };
   /** Which direction is an improvement, if either. */
   better?: 'up' | 'down';
   /** In priority order. The first source with data supplies the whole series; sources are never blended. */
@@ -45,9 +47,9 @@ export const metrics = define({
   resting_hr: { label: 'Resting HR', category: 'recovery', unit: 'bpm', decimals: 0, agg: 'avg', period: 'day', better: 'down', sources: ['coros'] },
   stress: { label: 'Stress', category: 'recovery', unit: '', decimals: 0, agg: 'avg', period: 'day', better: 'down', sources: ['coros'] },
 
-  sleep_hours: { label: 'Sleep', title: 'Sleep last night', category: 'sleep', unit: 'h', decimals: 1, agg: 'avg', period: 'day', nightly: true, goal: 8, better: 'up', sources: ['coros'] },
+  sleep_hours: { label: 'Sleep', title: 'Sleep last night', category: 'sleep', unit: 'hm', decimals: 1, agg: 'avg', period: 'day', nightly: true, goal: 8, beside: { id: 'sleep_score', label: 'Score' }, better: 'up', sources: ['coros'] },
   sleep_score: { label: 'Sleep score', title: 'Sleep score, 7-day avg', category: 'sleep', unit: '', decimals: 0, agg: 'avg', period: '7d', outOf: 100, better: 'up', sources: ['coros'] },
-  deep_sleep: { label: 'Deep sleep', category: 'sleep', unit: 'h', decimals: 1, agg: 'avg', period: 'day', nightly: true, goal: 1.5, better: 'up', sources: ['coros'] },
+  deep_sleep: { label: 'Deep sleep', category: 'sleep', unit: 'hm', decimals: 1, agg: 'avg', period: 'day', nightly: true, goal: 1.5, better: 'up', sources: ['coros'] },
 
   training_load: { label: 'Training load', title: 'Weekly training load', category: 'training', unit: '', decimals: 0, agg: 'sum', period: 'week', goal: 500, sources: ['coros'] },
   base_fitness: { label: 'Base fitness', category: 'training', unit: '', decimals: 0, agg: 'avg', period: 'day', better: 'up', sources: ['coros'] },

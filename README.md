@@ -49,6 +49,7 @@ The same run can exist in several services, because watches upload to more than 
 
 ## Data rules
 
+- Labels such as "Normal" or "Decreasing" are COROS's own words, shown only beside a value from the same day. The app never makes up its own.
 - Tokens and health data live in `data/`, which git ignores, along with `.env.local`.
 - The app has no login. It answers only on localhost. Add authentication before hosting it anywhere.
 - Workout locations and coordinates in COROS reports are never saved.

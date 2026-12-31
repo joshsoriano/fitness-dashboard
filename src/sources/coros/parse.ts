@@ -1,6 +1,6 @@
 import { addDays } from '@/core/dates';
 import type { MetricId } from '@/core/metrics';
-import type { Day, Sample } from '@/core/types';
+import type { Day, Label, Sample } from '@/core/types';
 import type { Workout } from '../workouts';
 
 /**
@@ -88,6 +88,21 @@ export function parsePredictions(text: string, today: Day): Sample[] {
   for (const [metric, name] of races) add(metric, today, clock(text.match(new RegExp(`^${name} Prediction: ([\\d:]+)`, 'm'))?.[1]));
   return samples;
 }
+
+/** COROS's own word for a value. Anything that isn't a short word or two is ignored. */
+const label = (date: Day | undefined, text: string | undefined): Label | undefined => {
+  const word = text?.trim();
+  return date && word && /^[\p{L} -]{2,24}$/u.test(word) && !/^no data$/i.test(word) ? { date, text: word } : undefined;
+};
+const latest = (matches: Iterable<RegExpMatchArray>) => {
+  const last = [...matches].sort((a, b) => a[1]!.localeCompare(b[1]!)).at(-1);
+  return label(last?.[1], last?.[2]);
+};
+
+export const parseHrvLabel = (text: string) => latest(text.matchAll(/^(\d{4}-\d\d-\d\d):\n\s+HRV Avg: \d+ ms — (.+)$/gm));
+export const parseLoadLabel = (text: string) => latest(text.matchAll(/^(\d{4}-\d\d-\d\d)\nComment: (.+)$/gm));
+/** The current recovery level comes without a date. */
+export const parseRecoveryLabel = (text: string, today: Day) => label(today, text.match(/^Level: (.+)$/m)?.[1]);
 
 const RUNS = new Set([100, 101, 102, 103]); // outdoor, indoor, trail, track
 

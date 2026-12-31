@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buckets, change, combine, difference, fourWeekAverage, headline, rangeValue } from '@/core/aggregate';
 import { addDays, addMonths, startOfWeek } from '@/core/dates';
-import { formatTime, formatValue } from '@/core/format';
+import { formatDuration, formatTime, formatValue } from '@/core/format';
 import { metricIds, metrics } from '@/core/metrics';
 import { placeTile } from '@/core/arrange';
 import { selectSeries } from '@/core/select';
@@ -53,6 +53,8 @@ describe('aggregation', () => {
     expect(difference(daily(3, 5), 28)).toBeNull();
   });
   it('writes race times', () => {
+    expect([5.7, 8, 0.75, 5.9999, 0].map(formatDuration)).toEqual(['5h 42m', '8h', '45m', '6h', '0m']);
+    expect(formatValue(5.7, metrics.sleep_hours, 'imperial')).toBe('5h 42m');
     expect([1295, 3599.6, 12105].map(formatTime)).toEqual(['21:35', '1:00:00', '3:21:45']);
   });
   it('compares equal windows', () => {
